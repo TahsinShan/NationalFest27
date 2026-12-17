@@ -6,6 +6,7 @@ import { AnnouncementsPanel } from "@/components/AnnouncementsPanel";
 import { TeamsPanel } from "@/components/TeamsPanel";
 import { TasksPanel } from "@/components/TasksPanel";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -14,8 +15,9 @@ import {
   Users,
   CheckSquare,
   Clock,
-  Megaphone,
   ShieldCheck,
+  Search,
+  Trash2,
 } from "lucide-react";
 
 export default function EventDashboard() {
@@ -28,6 +30,9 @@ export default function EventDashboard() {
   const [teamMembers, setTeamMembers] = useState<any[]>([]);
   const [tasks, setTasks] = useState<any[]>([]);
   const [announcements, setAnnouncements] = useState<any[]>([]);
+
+  // Directory search state
+  const [directorySearch, setDirectorySearch] = useState("");
 
   const fetchAllData = useCallback(async () => {
     const [pRes, tRes, tmRes, taskRes, annRes] = await Promise.all([
@@ -75,6 +80,30 @@ export default function EventDashboard() {
     fetchAllData();
   };
 
+  const handleDeleteUser = async (targetUser: any) => {
+    if (targetUser.id === authUser.id)
+      return alert("You cannot delete your own account.");
+    if (
+      !confirm(
+        `Permanently delete ${targetUser.name} (${targetUser.email}) from the system?`,
+      )
+    )
+      return;
+
+    const res = await fetch("/api/delete-user", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        targetUserId: targetUser.id,
+        requesterId: authUser.id,
+      }),
+    });
+
+    const result = await res.json();
+    if (!res.ok) return alert(result.error);
+    fetchAllData();
+  };
+
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
@@ -97,6 +126,24 @@ export default function EventDashboard() {
   const currentUserProfile = profiles.find((p) => p.id === authUser.id);
   const pendingTasksCount = tasks.filter((t) => t.status !== "done").length;
   const completedTasksCount = tasks.filter((t) => t.status === "done").length;
+
+  // Filter directory by name, email, phone, or team name
+  const query = directorySearch.trim().toLowerCase();
+  const filteredProfiles = profiles.filter((p) => {
+    if (!query) return true;
+    const userTeams = teamMembers
+      .filter((m) => m.user_id === p.id)
+      .map((m) => teams.find((t) => t.id === m.team_id)?.name || "")
+      .join(" ")
+      .toLowerCase();
+
+    return (
+      (p.name || "").toLowerCase().includes(query) ||
+      (p.email || "").toLowerCase().includes(query) ||
+      (p.phone || "").toLowerCase().includes(query) ||
+      userTeams.includes(query)
+    );
+  });
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -228,78 +275,125 @@ export default function EventDashboard() {
           {/* 4. USER DIRECTORY TAB */}
           <TabsContent value="directory">
             <Card>
-              <CardContent className="pt-6 overflow-x-auto">
-                <table className="w-full text-left border-collapse text-sm">
-                  <thead>
-                    <tr className="border-b text-slate-500">
-                      <th className="py-2 px-3">Name</th>
-                      <th className="py-2 px-3">Email</th>
-                      <th className="py-2 px-3">Phone</th>
-                      <th className="py-2 px-3">Teams & Roles</th>
-                      <th className="py-2 px-3">System Access</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {profiles.map((p) => {
-                      const memberships = teamMembers.filter(
-                        (m) => m.user_id === p.id,
-                      );
-                      return (
-                        <tr key={p.id} className="border-b last:border-0">
-                          <td className="py-3 px-3 font-medium">{p.name}</td>
-                          <td className="py-3 px-3 text-slate-600">
-                            {p.email}
-                          </td>
-                          <td className="py-3 px-3 text-slate-600">
-                            {p.phone || "—"}
-                          </td>
-                          <td className="py-3 px-3">
-                            <div className="flex flex-wrap gap-1">
-                              {memberships.length === 0 ? (
-                                <span className="text-xs text-slate-400">
-                                  Unassigned
-                                </span>
-                              ) : (
-                                memberships.map((m) => {
-                                  const t = teams.find(
-                                    (team) => team.id === m.team_id,
-                                  );
-                                  return (
-                                    <Badge
-                                      key={m.id}
-                                      variant="outline"
-                                      className="text-xs"
-                                    >
-                                      {t?.name}: {m.role}
-                                    </Badge>
-                                  );
-                                })
-                              )}
-                            </div>
-                          </td>
-                          <td className="py-3 px-3">
-                            {currentUserProfile?.is_admin ? (
-                              <Button
-                                size="sm"
-                                variant={p.is_admin ? "default" : "outline"}
-                                className="h-7 text-xs"
-                                onClick={() => toggleAdminStatus(p)}
-                              >
-                                {p.is_admin ? "Global Admin" : "Make Admin"}
-                              </Button>
-                            ) : (
-                              <Badge
-                                variant={p.is_admin ? "default" : "secondary"}
-                              >
-                                {p.is_admin ? "Admin" : "User"}
-                              </Badge>
-                            )}
+              <CardContent className="pt-6 space-y-4">
+                {/* Directory Search Bar */}
+                <div className="relative max-w-sm">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                  <Input
+                    placeholder="Search by name, email, phone, or team..."
+                    className="pl-9"
+                    value={directorySearch}
+                    onChange={(e) => setDirectorySearch(e.target.value)}
+                  />
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-sm">
+                    <thead>
+                      <tr className="border-b text-slate-500">
+                        <th className="py-2 px-3">Name</th>
+                        <th className="py-2 px-3">Email</th>
+                        <th className="py-2 px-3">Phone</th>
+                        <th className="py-2 px-3">Teams & Roles</th>
+                        <th className="py-2 px-3">System Access</th>
+                        {currentUserProfile?.is_admin && (
+                          <th className="py-2 px-3 text-right">Actions</th>
+                        )}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredProfiles.length === 0 ? (
+                        <tr>
+                          <td
+                            colSpan={6}
+                            className="py-6 text-center text-slate-400"
+                          >
+                            No members found matching &ldquo;{directorySearch}
+                            &rdquo;.
                           </td>
                         </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                      ) : (
+                        filteredProfiles.map((p) => {
+                          const memberships = teamMembers.filter(
+                            (m) => m.user_id === p.id,
+                          );
+                          return (
+                            <tr key={p.id} className="border-b last:border-0">
+                              <td className="py-3 px-3 font-medium">
+                                {p.name}
+                              </td>
+                              <td className="py-3 px-3 text-slate-600">
+                                {p.email}
+                              </td>
+                              <td className="py-3 px-3 text-slate-600">
+                                {p.phone || "—"}
+                              </td>
+                              <td className="py-3 px-3">
+                                <div className="flex flex-wrap gap-1">
+                                  {memberships.length === 0 ? (
+                                    <span className="text-xs text-slate-400">
+                                      Unassigned
+                                    </span>
+                                  ) : (
+                                    memberships.map((m) => {
+                                      const t = teams.find(
+                                        (team) => team.id === m.team_id,
+                                      );
+                                      return (
+                                        <Badge
+                                          key={m.id}
+                                          variant="outline"
+                                          className="text-xs"
+                                        >
+                                          {t?.name}: {m.role}
+                                        </Badge>
+                                      );
+                                    })
+                                  )}
+                                </div>
+                              </td>
+                              <td className="py-3 px-3">
+                                {currentUserProfile?.is_admin ? (
+                                  <Button
+                                    size="sm"
+                                    variant={p.is_admin ? "default" : "outline"}
+                                    className="h-7 text-xs"
+                                    onClick={() => toggleAdminStatus(p)}
+                                  >
+                                    {p.is_admin ? "Global Admin" : "Make Admin"}
+                                  </Button>
+                                ) : (
+                                  <Badge
+                                    variant={
+                                      p.is_admin ? "default" : "secondary"
+                                    }
+                                  >
+                                    {p.is_admin ? "Admin" : "User"}
+                                  </Badge>
+                                )}
+                              </td>
+                              {currentUserProfile?.is_admin && (
+                                <td className="py-3 px-3 text-right">
+                                  {p.id !== authUser.id && (
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      className="text-red-500 hover:text-red-700 h-8 w-8"
+                                      title="Delete User"
+                                      onClick={() => handleDeleteUser(p)}
+                                    >
+                                      <Trash2 className="w-4 h-4" />
+                                    </Button>
+                                  )}
+                                </td>
+                              )}
+                            </tr>
+                          );
+                        })
+                      )}
+                    </tbody>
+                  </table>
+                </div>
               </CardContent>
             </Card>
           </TabsContent>

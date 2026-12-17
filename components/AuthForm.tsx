@@ -113,7 +113,7 @@ export function AuthForm({ onSuccess }: { onSuccess: (user: any) => void }) {
                   <Input
                     id="signup-name"
                     required
-                    placeholder="Alex Rahman"
+                    placeholder="jodu Rahman"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                   />
@@ -124,7 +124,7 @@ export function AuthForm({ onSuccess }: { onSuccess: (user: any) => void }) {
                     id="signup-email"
                     type="email"
                     required
-                    placeholder="alex@example.com"
+                    placeholder="jodu@example.com"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                   />
