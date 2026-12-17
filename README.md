@@ -1,125 +1,116 @@
-EventOps Hub — Event Task & Volunteer Management System
+# EventOps Hub — Event Task & Volunteer Management System
 
-A full-stack, mobile-responsive event operations and task management web application built with Next.js (App Router), Supabase (Auth, PostgreSQL, Row Level Security), Tailwind CSS, and shadcn/ui.
+A full-stack, mobile-responsive event operations and task management web application built with **Next.js (App Router)**, **Supabase (Auth, PostgreSQL, Row Level Security)**, **Tailwind CSS**, and **shadcn/ui**.
+
 Designed for multi-team events, conferences, and festivals where global organizers manage teams, team leads assign tasks, and volunteers update task progress in real time from desktop or mobile devices.
 
-Tech Stack
+---
 
-• Framework: Next.js (App Router, TypeScript, no src/ directory)
-• Backend & Database: Supabase (PostgreSQL, Supabase Auth, Row Level Security)
-• Styling & UI: Tailwind CSS v4, shadcn/ui (Base UI primitives), Lucide React icons
-• Deployment: Vercel
+## Tech Stack
 
-Core Features & Permission Model
+| Layer                  | Technology                                                    |
+| :--------------------- | :------------------------------------------------------------ |
+| **Framework**          | Next.js (App Router, TypeScript, no `src/` directory)         |
+| **Backend & Database** | Supabase (PostgreSQL, Supabase Auth, Row Level Security)      |
+| **Styling & UI**       | Tailwind CSS v4, shadcn/ui (Base UI primitives), Lucide React |
+| **Deployment**         | Vercel                                                        |
 
-1. Authentication & User Management
+---
 
-• Unlimited Instant Signups (/api/signup): Uses a server-side Supabase Admin client (SUPABASE_SERVICE_ROLE_KEY) with email_confirm: true to register users with Name, Email, Phone, and Password without hitting Supabase's built-in email rate limits.
-• Automatic Profile Sync: A PostgreSQL trigger (on_auth_user_created) automatically copies new auth.users records into public.profiles.
-• Global Admin Promotion & Removal: Global Admins (is_admin = true) can promote/demote other admins or permanently delete user accounts (/api/delete-user), which cascades cleanly across profiles and team_members.
+## Core Features & Permission Model
 
-2. Teams & Dynamic Role Assignment
+### 1. Authentication & User Management
 
-• Global Admins create event teams and configure a changeable max_asst_leads cap per team (default 2).
-• Each team supports three hierarchical roles stored in public.team_members:
-• lead (Team Lead): Strictly 1 per team.
-• asst_lead (Assistant Team Lead): Up to max_asst_leads per team (adjustable via + / - controls).
-• volunteer (Volunteer): Unlimited members per team.
-• Includes a searchable user picker (by name, email, or phone) to assign or update member roles.
+- **Unlimited Instant Signups (`/api/signup`):** Uses a server-side Supabase Admin client (`SUPABASE_SERVICE_ROLE_KEY`) with `email_confirm: true` to register users with Name, Email, Phone, and Password without hitting Supabase's built-in email rate limits.
+- **Automatic Profile Sync:** A PostgreSQL trigger (`on_auth_user_created`) automatically copies new `auth.users` records into `public.profiles`.
+- **Global Admin Promotion & Removal:** Global Admins (`is_admin = true`) can promote or demote other admins or permanently delete user accounts (`/api/delete-user`), cascading cleanly across `profiles` and `team_members`.
 
-3. Task Management & Scoped Status Updates
+### 2. Teams & Dynamic Role Assignment
 
-• Task Creation & Deletion: Restricted to Global Admins (any team) and Team Leads / Assistant Team Leads (within their assigned teams only).
-• Task Metadata: Supports title, instructions/notes, priority (low, medium, high), due time, and optional assignee (assigned_to, or left open to anyone on the team).
-• Task Status Updates (todo → in_progress → done): Restricted strictly to Global Admins and members belonging to that task's team. Users outside a task's team see a read-only status badge.
-• Task Filtering: Filter views for All Tasks, My Teams, and Assigned to Me.
+- **Configurable Team Structure:** Global Admins create event teams and configure a changeable `max_asst_leads` cap per team (default: `2`).
+- **Hierarchical Team Roles:** Each team supports three roles stored in `public.team_members`:
+  - `lead` (**Team Lead**): Strictly 1 per team.
+  - `asst_lead` (**Assistant Team Lead**): Up to `max_asst_leads` per team (adjustable via `+` / `-` controls).
+  - `volunteer` (**Volunteer**): Unlimited members per team.
+- **Searchable User Picker:** Quickly find and assign or update member roles by name, email, or phone number.
 
-4. Event-Wide Announcements
+### 3. Task Management & Scoped Status Updates
 
-• Global Admins can broadcast and delete event-wide announcements.
-• All authenticated users can read the announcements feed with author attribution and timestamps.
+- **Creation & Deletion:** Restricted to Global Admins (any team) and Team Leads / Assistant Team Leads (within their assigned teams only).
+- **Rich Task Metadata:** Supports title, instructions/notes, priority (`low`, `medium`, `high`), due time, and optional assignee (`assigned_to`, or left open to anyone on the team).
+- **Scoped Status Updates (`todo` → `in_progress` → `done`):** Restricted strictly to Global Admins and members belonging to that task's team. Users outside a task's team see a read-only status badge.
+- **Task Filtering:** Filter views by **All Tasks**, **My Teams**, and **Assigned to Me**.
 
-5. Mobile-First Responsive UI
+### 4. Event-Wide Announcements
 
-• Responsive header, 2×2 KPI summary cards, horizontally scrollable mobile tab bar, and adaptive User Directory (card layout with tap-to-call tel: and mailto: links on mobile; full data table on desktop).
+- **Admin Broadcasts:** Global Admins can broadcast and delete event-wide announcements.
+- **Live Feed:** All authenticated users can read the announcements feed with author attribution and timestamps.
 
-Project File Structure
+### 5. Mobile-First Responsive UI
 
-Show Code
-Download diagram SVG
+- Responsive header, 2×2 KPI summary cards, horizontally scrollable mobile tab bar, and an adaptive **User Directory** (card layout with tap-to-call `tel:` and `mailto:` links on mobile; full data table on desktop).
 
-Database Schema & Security (Supabase PostgreSQL)
+---
 
-All tables have Row Level Security (RLS) enabled. Run the following SQL in the Supabase SQL Editor to reproduce the exact database schema, triggers, and security policies:
-sql
+## Database Schema & Security (Supabase PostgreSQL)
+
+All tables have **Row Level Security (RLS)** enabled. Run the following SQL in your **Supabase SQL Editor** to reproduce the exact database schema, triggers, and security policies:
+
+```sql
 -- ==========================================
 -- 1. TABLES
 -- ==========================================
 create table public.profiles (
-id uuid references auth.users on delete cascade primary key,
-name text not null,
-email text not null,
-phone text,
-is_admin boolean default false not null,
-created_at timestamptz default now()
+  id uuid references auth.users on delete cascade primary key,
+  name text not null,
+  email text not null,
+  phone text,
+  is_admin boolean default false not null,
+  created_at timestamptz default now()
 );
 
 create table public.teams (
-id uuid default gen_random_uuid() primary key,
-name text not null,
-description text,
-max_asst_leads int default 2 not null,
-created_at timestamptz default now()
+  id uuid default gen_random_uuid() primary key,
+  name text not null,
+  description text,
+  max_asst_leads int default 2 not null,
+  created_at timestamptz default now()
 );
 
 create table public.team_members (
-id uuid default gen_random_uuid() primary key,
-team_id uuid references public.teams on delete cascade not null,
-user_id uuid references public.profiles on delete cascade not null,
-role text check (role in ('lead', 'asst_lead', 'volunteer')) not null,
-unique(team_id, user_id)
+  id uuid default gen_random_uuid() primary key,
+  team_id uuid references public.teams on delete cascade not null,
+  user_id uuid references public.profiles on delete cascade not null,
+  role text check (role in ('lead', 'asst_lead', 'volunteer')) not null,
+  unique(team_id, user_id)
 );
 
 create table public.tasks (
-id uuid default gen_random_uuid() primary key,
-team_id uuid references public.teams on delete cascade not null,
-title text not null,
-description text,
-priority text check (priority in ('low', 'medium', 'high')) default 'medium' not null,
-due_time text,
-assigned_to uuid references public.profiles on delete set null,
-status text check (status in ('todo', 'in_progress', 'done')) default 'todo' not null,
-created_by uuid references public.profiles on delete set null,
-created_at timestamptz default now()
+  id uuid default gen_random_uuid() primary key,
+  team_id uuid references public.teams on delete cascade not null,
+  title text not null,
+  description text,
+  priority text check (priority in ('low', 'medium', 'high')) default 'medium' not null,
+  due_time text,
+  assigned_to uuid references public.profiles on delete set null,
+  status text check (status in ('todo', 'in_progress', 'done')) default 'todo' not null,
+  created_by uuid references public.profiles on delete set null,
+  created_at timestamptz default now()
 );
 
 create table public.announcements (
-id uuid default gen_random_uuid() primary key,
-title text not null,
-content text not null,
-created_by uuid references public.profiles on delete set null,
-created_at timestamptz default now()
+  id uuid default gen_random_uuid() primary key,
+  title text not null,
+  content text not null,
+  created_by uuid references public.profiles on delete set null,
+  created_at timestamptz default now()
 );
 
 -- ==========================================
 -- 2. AUTO-SIGNUP TRIGGER
 -- ==========================================
 create or replace function public.handle_new_user()
-returns trigger as $$
-begin
-insert into public.profiles (id, name, email, phone, is_admin)
-values (
-new.id,
-coalesce(new.raw_user_meta_data->>'name', split_part(new.email, '@', 1)),
-new.email,
-new.raw_user_meta_data->>'phone',
-false
-);
-return new;
-end;
-
-$$
-language plpgsql security definer;
+returns trigger as \[ begin insert into public.profiles (id, name, email, phone, is_admin) values ( new.id, coalesce(new.raw_user_meta_data->>'name', split_part(new.email, '@', 1)), new.email, new.raw_user_meta_data->>'phone', false ); return new; end; \] language plpgsql security definer;
 
 create trigger on_auth_user_created
   after insert on auth.users
@@ -135,16 +126,7 @@ alter table public.tasks enable row level security;
 alter table public.announcements enable row level security;
 
 create or replace function public.is_admin()
-returns boolean as
-$$
-
-select exists (
-select 1 from public.profiles
-where id = auth.uid() and is_admin = true
-);
-
-$$
-language sql security definer;
+returns boolean as \[select exists ( select 1 from public.profiles where id = auth.uid() and is_admin = true );\] language sql security definer;
 
 -- Profiles
 create policy "View profiles" on public.profiles for select to authenticated using (true);
@@ -200,36 +182,4 @@ using (
       and role in ('lead', 'asst_lead')
   )
 );
-Use code with caution.
-
-Local Setup & Installation
-
-1. Clone the repository and install dependencies:bash
-npm install
-Use code with caution.
-2. Configure Environment Variables:
-Create a .env.local file in the project root with your Supabase credentials:env
-NEXT_PUBLIC_SUPABASE_URL=your-supabase-project-url
-NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your-supabase-anon-or-publishable-key
-SUPABASE_SERVICE_ROLE_KEY=your-supabase-service-role-secret-key
-Use code with caution.
-3. Run the development server:bash
-npm run dev
-Use code with caution.
-Open http://localhost:3000 in your browser.
-4. Create the First Global Admin:
-	• Register an account through the Sign Up tab on the app.
-	• Open your Supabase Dashboard → Table Editor → profiles, locate your user row, and set is_admin to true.
-
-Deployment Notes (Vercel + Supabase)
-
-• Environment Variables: Ensure NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, and SUPABASE_SERVICE_ROLE_KEY are configured in Vercel under Project Settings → Environment Variables.
-• Supabase URL Configuration: In Supabase → Authentication → URL Configuration, set Site URL to your production Vercel URL and add https://vercel.app** to Redirect URLs.
-• Implementation Note on Base UI Select: This project uses shadcn/ui v4 (backed by Base UI), where <Select onValueChange> passes string | null and <SelectValue> requires explicit child text when displaying labels for UUID values. Native <select> elements styled via app/globals.css are used in forms where standard dropdown behavior is preferred.
-
-Potential Future Enhancements
-
-• Supabase Realtime Subscriptions: Subscribe to postgres_changes on tasks and announcements in app/page.tsx so status changes and new announcements appear live without manual refresh.
-• Event Registration Invite Code: Validate a secret EVENT_INVITE_CODE environment variable inside /api/signup to prevent unauthorized public signups.
-• Task Activity Logs / Comments: Add a task_comments table so volunteers can post progress notes or blockers on specific tasks.
-$$
+```
